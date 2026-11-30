@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sun Dial Keeper — Banana Arcade</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Georgia,'Times New Roman',serif;background:linear-gradient(180deg,#1a0f2e 0%,#3b1d4f 30%,#8a4b1f 62%,#d98e2b 100%);color:#fdf3d8;min-height:100vh}
+header{text-align:center;padding:22px 12px 6px}
+h1{font-size:clamp(28px,6vw,46px);letter-spacing:2px;color:#ffd968;text-shadow:0 2px 0 #7a4a00,0 6px 24px rgba(0,0,0,.5)}
+.sub{color:#ffe9b0;font-style:italic;margin-top:4px}
+.wrap{max-width:760px;margin:0 auto;padding:12px}
+.card{background:rgba(20,10,30,.72);border:2px solid #c9973f;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 8px 30px rgba(0,0,0,.45)}
+.hud{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}
+.chip{background:#2a1740;border:1px solid #c9973f;border-radius:999px;padding:6px 14px;font-size:14px}
+.chip b{color:#ffd968}
+#board{display:block;margin:6px auto;max-width:100%;height:auto;touch-action:manipulation;cursor:pointer}
+.controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0}
+button{background:linear-gradient(180deg,#ffcf5c,#e09a1f);color:#3a2400;border:2px solid #7a4a00;border-radius:12px;padding:10px 16px;font-family:inherit;font-size:15px;font-weight:bold;cursor:pointer}
+button:active{transform:scale(.96)}
+button.ghost{background:#2a1740;color:#ffd968;border-color:#c9973f}
+.ringbtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0}
+.ringbtns button{min-width:104px}
+.guide{display:flex;gap:12px;align-items:flex-start}
+.guide img{width:84px;height:84px;object-fit:cover;border-radius:50%;border:3px solid #ffd968;flex:none}
+.guide p{font-size:15px;line-height:1.5}
+.badges{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.badge{border:1px solid #8a6a2f;border-radius:10px;padding:8px 10px;font-size:13px;opacity:.38;text-align:center;min-width:104px}
+.badge.earned{opacity:1;border-color:#ffd968;background:rgba(255,217,104,.12)}
+.tip{text-align:center}
+.tip .btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0}
+.tip a{background:linear-gradient(180deg,#ffcf5c,#e09a1f);color:#3a2400;border:2px solid #7a4a00;border-radius:12px;padding:10px 14px;font-weight:bold;text-decoration:none}
+.hidden{display:none}
+#winmsg{font-size:20px;color:#ffd968;text-align:center;margin:8px 0}
+a.door{color:#ffd968}
+footer{text-align:center;padding:14px;font-size:13px;color:#e8cf9a}
+.levelgrid{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.levelgrid button{padding:6px 10px;font-size:13px}
+.levelgrid button.done{background:linear-gradient(180deg,#9fe08a,#4d8f2f);color:#12300a;border-color:#2c5a16}
+</style>
+</head>
+<body>
+<header>
+<h1>☀ SUN DIAL KEEPER ☀</h1>
+<p class="sub">Turn the carved rings. Wake the relic chamber with one beam of sun.</p>
+</header>
+<div class="wrap">
+
+<div class="card" id="homeCard">
+<div class="guide">
+<img src="kong.webp" alt="KONG, your guide">
+<p><b>KONG says:</b> “Three golden rings guard every chamber in this temple. Each ring has one sun-gate. Rotate the rings until all three gates line up on the beam — then the light runs clean from the sky to the relic. Fewer turns, more glory. I keep count honestly: every star and badge below is earned from <i>your</i> hands, on <i>this</i> device.”</p>
+</div>
+<div class="hud">
+<span class="chip">Dials lit: <b id="hLit">0 / 12</b></span>
+<span class="chip">Stars: <b id="hStars">0 / 36</b></span>
+<span class="chip">Best streak: <b id="hStreak">0</b></span>
+</div>
+<div class="badges" id="badges"></div>
+<p style="text-align:center;margin-top:12px"><button id="playBtn" style="font-size:18px;padding:12px 26px">▶ Enter the Temple</button></p>
+<div class="levelgrid" id="levelGrid" style="margin-top:12px"></div>
+</div>
+
+<div class="card hidden" id="gameCard">
+<div class="hud">
+<span class="chip">Dial: <b id="gName">—</b></span>
+<span class="chip">Turns: <b id="gMoves">0</b></span>
+<span class="chip">Par: <b id="gPar">0</b></span>
+<span class="chip">Streak: <b id="gStreak">0</b></span>
+</div>
+<canvas id="board" width="520" height="520"></canvas>
+<p style="text-align:center;font-size:14px;color:#ffe9b0">Tap a ring to select it, then turn it. Or tap directly on a ring's gate side to spin it there.</p>
+<div class="ringbtns">
+<button data-ring="0">Outer Ring ⟲</button>
+<button data-ring="0" data-dir="1">Outer Ring ⟳</button>
+<button data-ring="1">Middle Ring ⟲</button>
+<button data-ring="1" data-dir="1">Middle Ring ⟳</button>
+<button data-ring="2">Inner Ring ⟲</button>
+<button data-ring="2" data-dir="1">Inner Ring ⟳</button>
+</div>
+<div class="controls">
+<button class="ghost" id="resetBtn">Reset Dial</button>
+<button class="ghost" id="quitBtn">Back to Temple Gate</button>
+</div>
+<p id="winmsg" class="hidden"></p>
+<div class="controls hidden" id="winBtns">
+<button id="nextBtn">Next Dial ▶</button>
+<button class="ghost" id="replayBtn">Replay for 3 Stars</button>
+</div>
+</div>
+
+<div class="card tip">
+<h3>🍌 Feed KONG a banana</h3>
+<p>Built by Queston + KONG and kept free on purpose — feed KONG a banana if it made your day.</p>
+<div class="btns">
+<a href="https://paypal.me/queston/3" target="_blank" rel="noopener">🍌 Banana $3</a>
+<a href="https://paypal.me/queston/5" target="_blank" rel="noopener">🍌🍌 Banana Bunch $5</a>
+<a href="https://paypal.me/queston/10" target="_blank" rel="noopener">🍌 Feast $10</a>
+</div>
+<p style="font-size:14px">When the dials go dark, rest your eyes in a real place: <a class="door" href="https://auraflowfocus.com" target="_blank" rel="noopener">AuraFlow — sleep &amp; focus worlds</a></p>
+</div>
+
+</div>
+<footer>Sun Dial Keeper · Banana Arcade · Free forever, no signup · Progress lives only on your device</footer>
+
+<script>
+// 12 handcrafted dials. Each ring has 8 positions; gate starts at start[i], target alignment = all gates at angle 0 (top, where the beam enters).
+// start values are offsets in steps (0-7). Par = minimum turns to solve.
+const LEVELS=[
+ {name:"First Light",start:[1,0,0]},
+ {name:"Dawn Gate",start:[0,2,0]},
+ {name:"Two Shadows",start:[7,1,0]},
+ {name:"The Scribe's Dial",start:[2,6,1]},
+ {name:"River of Steps",start:[3,3,3]},
+ {name:"Jaguar Court",start:[5,2,7]},
+ {name:"The Long Morning",start:[4,7,2]},
+ {name:"Twin Waterfalls",start:[6,6,1]},
+ {name:"Keeper's Test",start:[1,4,5]},
+ {name:"The Skybridge Dial",start:[7,3,6]},
+ {name:"Forge of Noon",start:[2,5,4]},
+ {name:"The Sun Relic Chamber",start:[6,1,3]},
+];
+function minTurns(off){let d=Math.min(off,8-off);return d;}
+LEVELS.forEach(L=>{L.par=L.start.reduce((s,o)=>s+minTurns(o),0);});
+
+const SAVE_KEY="sunDialKeeperSaveV1";
+let save=JSON.parse(localStorage.getItem(SAVE_KEY)||'{"stars":{},"streak":0,"bestStreak":0,"solved":0}');
+function persist(){localStorage.setItem(SAVE_KEY,JSON.stringify(save));}
+
+let cur=0, rings=[0,0,0], moves=0, selected=0, solvedNow=false;
+const cv=document.getElementById('board'), ctx=cv.getContext('2d');
+
+function totalStars(){return Object.values(save.stars).reduce((a,b)=>a+b,0);}
+function litCount(){return Object.keys(save.stars).length;}
+
+const BADGES=[
+ {id:"first",label:"🌅 First Light",test:()=>litCount()>=1},
+ {id:"keeper",label:"🗝️ Dial Keeper",test:()=>litCount()>=6},
+ {id:"stars12",label:"⭐ Twelve Stars",test:()=>totalStars()>=12},
+ {id:"streak3",label:"🔥 3-Dial Streak",test:()=>save.bestStreak>=3},
+ {id:"master",label:"👑 Sun Master",test:()=>litCount()>=12},
+ {id:"perfect",label:"💎 Flawless Temple",test:()=>totalStars()>=36},
+];
+function renderHome(){
+ document.getElementById('hLit').textContent=litCount()+" / 12";
+ document.getElementById('hStars').textContent=totalStars()+" / 36";
+ document.getElementById('hStreak').textContent=save.bestStreak;
+ const b=document.getElementById('badges'); b.innerHTML="";
+ BADGES.forEach(x=>{const d=document.createElement('div');d.className='badge'+(x.test()?' earned':'');d.textContent=x.label;b.appendChild(d);});
+ const g=document.getElementById('levelGrid'); g.innerHTML="";
+ LEVELS.forEach((L,i)=>{const btn=document.createElement('button');btn.textContent=(i+1)+". "+L.name+(save.stars[i]?" "+"★".repeat(save.stars[i]):"");if(save.stars[i])btn.className='done';btn.onclick=()=>startLevel(i);g.appendChild(btn);});
+}
+function startLevel(i){
+ cur=i; rings=LEVELS[i].start.slice(); moves=0; selected=0; solvedNow=false;
+ document.getElementById('homeCard').classList.add('hidden');
+ document.getElementById('gameCard').classList.remove('hidden');
+ document.getElementById('winmsg').classList.add('hidden');
+ document.getElementById('winBtns').classList.add('hidden');
+ updGame(); draw();
+}
+function updGame(){
+ document.getElementById('gName').textContent=(cur+1)+". "+LEVELS[cur].name;
+ document.getElementById('gMoves').textContent=moves;
+ document.getElementById('gPar').textContent=LEVELS[cur].par;
+ document.getElementById('gStreak').textContent=save.streak;
+}
+function turn(r,dir){
+ if(solvedNow)return;
+ rings[r]=(rings[r]+dir+8)%8; moves++; updGame(); draw(); checkWin();
+}
+function checkWin(){
+ if(rings.every(v=>v===0)){
+   solvedNow=true;
+   const par=LEVELS[cur].par;
+   const stars=moves<=par?3:(moves<=par+2?2:1);
+   if(!save.stars[cur]||save.stars[cur]<stars)save.stars[cur]=stars;
+   save.streak++; if(save.streak>save.bestStreak)save.bestStreak=save.streak; persist();
+   const w=document.getElementById('winmsg');
+   w.textContent="☀ THE BEAM RUNS CLEAN! "+LEVELS[cur].name+" lit in "+moves+" turns — "+"★".repeat(stars)+" earned.";
+   w.classList.remove('hidden');
+   document.getElementById('winBtns').classList.remove('hidden');
+   document.getElementById('nextBtn').textContent = cur<11 ? "Next Dial ▶" : "Return to the Gate ▶";
+   updGame(); draw();
+ }
+}
+function draw(){
+ const W=520,C=260; ctx.clearRect(0,0,W,W);
+ // sky backdrop
+ let g=ctx.createRadialGradient(C,C,40,C,C,260); g.addColorStop(0,'#ffe9a8'); g.addColorStop(.45,'#c97b2d'); g.addColorStop(1,'#241038');
+ ctx.fillStyle=g; ctx.fillRect(0,0,W,W);
+ // sun beam from top
+ const aligned=rings.filter(v=>v===0).length;
+ ctx.fillStyle=solvedNow?'rgba(255,240,170,0.95)':'rgba(255,240,170,'+(0.25+0.22*aligned)+')';
+ ctx.beginPath(); ctx.moveTo(C-13,0); ctx.lineTo(C+13,0); ctx.lineTo(C+5,C-60); ctx.lineTo(C-5,C-60); ctx.closePath(); ctx.fill();
+ const radii=[215,152,92], widths=[52,48,44];
+ for(let r=0;r<3;r++){
+   ctx.beginPath(); ctx.arc(C,C,radii[r],0,Math.PI*2);
+   ctx.strokeStyle= selected===r ? '#ffe066' : '#8a5a17'; ctx.lineWidth=widths[r];
+   ctx.stroke();
+   ctx.beginPath(); ctx.arc(C,C,radii[r],0,Math.PI*2);
+   ctx.strokeStyle='rgba(255,217,104,.35)'; ctx.lineWidth=2; ctx.stroke();
+   // glyph ticks
+   for(let k=0;k<8;k++){
+     const a=(k/8)*Math.PI*2 - Math.PI/2;
+     const x=C+Math.cos(a)*radii[r], y=C+Math.sin(a)*radii[r];
+     ctx.fillStyle='#3a2400'; ctx.font='bold 17px Georgia'; ctx.textAlign='center'; ctx.textBaseline='middle';
+     ctx.fillText(['☀','☾','★','♆','☿','♀','♂','♃'][k],x,y);
+   }
+   // the gate: position of gate = -start offset rotated by current ring value; gate sits where (k + rings[r]) % 8 == 0 → k = (8-rings[r])%8
+   const gk=(8-rings[r])%8, ga=(gk/8)*Math.PI*2 - Math.PI/2;
+   const gx=C+Math.cos(ga)*radii[r], gy=C+Math.sin(ga)*radii[r];
+   ctx.beginPath(); ctx.arc(gx,gy,17,0,Math.PI*2);
+   ctx.fillStyle= rings[r]===0 ? '#fff3b0' : '#ffd968'; ctx.fill();
+   ctx.lineWidth=3; ctx.strokeStyle='#7a4a00'; ctx.stroke();
+   ctx.fillStyle='#7a4a00'; ctx.font='bold 15px Georgia'; ctx.fillText('◆',gx,gy);
+ }
+ // relic chamber center
+ ctx.beginPath(); ctx.arc(C,C,44,0,Math.PI*2);
+ ctx.fillStyle= solvedNow ? '#fff3b0' : '#4a2c10'; ctx.fill();
+ ctx.lineWidth=3; ctx.strokeStyle='#ffd968'; ctx.stroke();
+ ctx.fillStyle= solvedNow ? '#b97a00' : '#ffd968'; ctx.font='30px Georgia'; ctx.textAlign='center'; ctx.textBaseline='middle';
+ ctx.fillText('☀',C,C);
+}
+cv.addEventListener('click',e=>{
+ const rect=cv.getBoundingClientRect();
+ const x=(e.clientX-rect.left)*(520/rect.width)-260, y=(e.clientY-rect.top)*(520/rect.height)-260;
+ const d=Math.hypot(x,y);
+ let r = d>183?0 : d>122?1 : d>62?2 : -1;
+ if(r<0)return;
+ selected=r;
+ // tap on right half turns clockwise, left half counter-clockwise
+ turn(r, x>=0?1:-1);
+});
+document.querySelectorAll('.ringbtns button').forEach(b=>{
+ b.onclick=()=>{selected=+b.dataset.ring; turn(+b.dataset.ring, b.dataset.dir?1:-1);};
+});
+document.getElementById('resetBtn').onclick=()=>startLevel(cur);
+document.getElementById('replayBtn').onclick=()=>startLevel(cur);
+document.getElementById('quitBtn').onclick=()=>{ if(!solvedNow){save.streak=0;persist();} document.getElementById('gameCard').classList.add('hidden'); document.getElementById('homeCard').classList.remove('hidden'); renderHome(); };
+document.getElementById('nextBtn').onclick=()=>{ if(cur<11) startLevel(cur+1); else { document.getElementById('gameCard').classList.add('hidden'); document.getElementById('homeCard').classList.remove('hidden'); renderHome(); } };
+document.getElementById('playBtn').onclick=()=>{ const next=LEVELS.findIndex((L,i)=>!save.stars[i]); startLevel(next===-1?0:next); };
+renderHome();
+</script>
+</body>
+</html>
